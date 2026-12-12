@@ -1,0 +1,6 @@
+{
+  "name": "EduBucket Cloud Storage",
+  "description": "Simulasi manajemen cloud bucket storage untuk pengelolaan dokumen akademik institusi pendidikan berbasis web yang siap di-deploy ke Vercel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

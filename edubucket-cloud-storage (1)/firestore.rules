@@ -1,0 +1,167 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'storebolt6@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Entity Validation Blueprints
+    function isValidBucket(data) {
+      return data.keys().hasAll(['id', 'name', 'description', 'region', 'quotaBytes', 'ownerId', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'name', 'description', 'region', 'quotaBytes', 'ownerId', 'createdAt']) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 3 && data.name.size() <= 48 &&
+        data.name.matches('^[a-z0-9][a-z0-9-]*[a-z0-9]$') &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 300 &&
+        data.region is string && data.region.size() >= 2 && data.region.size() <= 40 &&
+        data.quotaBytes is number && data.quotaBytes > 0 && data.quotaBytes <= 1073741824 &&
+        isValidId(data.ownerId) && data.ownerId == request.auth.uid &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFolder(data) {
+      return data.keys().hasAll(['id', 'bucketId', 'parentId', 'name', 'ownerId', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'bucketId', 'parentId', 'name', 'ownerId', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.bucketId) &&
+        (data.parentId == null || isValidId(data.parentId)) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 64 &&
+        isValidId(data.ownerId) && data.ownerId == request.auth.uid &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFile(data) {
+      return data.keys().hasAll([
+          'id', 'bucketId', 'folderId', 'name', 'format', 'mimeType',
+          'sizeBytes', 'checksum', 'previewSummary', 'hasCloudPayload', 'ownerId', 'uploadedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'bucketId', 'folderId', 'name', 'format', 'mimeType',
+          'sizeBytes', 'checksum', 'previewSummary', 'hasCloudPayload', 'ownerId', 'uploadedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.bucketId) &&
+        (data.folderId == null || isValidId(data.folderId)) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+        data.format in ['PDF', 'DOCX', 'XLSX', 'JPG'] &&
+        data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 128 &&
+        data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 104857600 &&
+        data.checksum is string && data.checksum.size() >= 4 && data.checksum.size() <= 128 &&
+        data.previewSummary is string && data.previewSummary.size() <= 500 &&
+        data.hasCloudPayload is bool &&
+        isValidId(data.ownerId) && data.ownerId == request.auth.uid &&
+        data.uploadedAt is timestamp;
+    }
+
+    function isValidFilePayload(data) {
+      return data.keys().hasAll(['id', 'bucketId', 'mimeType', 'base64Data', 'ownerId', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'bucketId', 'mimeType', 'base64Data', 'ownerId', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.bucketId) &&
+        data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 128 &&
+        data.base64Data is string && data.base64Data.size() >= 1 && data.base64Data.size() <= 920000 &&
+        isValidId(data.ownerId) && data.ownerId == request.auth.uid &&
+        data.createdAt is timestamp;
+    }
+
+    // Admins Collection
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // Buckets Collection
+    match /buckets/{bucketId} {
+      allow get: if isValidId(bucketId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(bucketId) && isVerifiedUser() &&
+        isValidBucket(incoming()) &&
+        incoming().id == bucketId &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(bucketId) && isVerifiedUser() &&
+        isValidBucket(incoming()) &&
+        (existing().ownerId == request.auth.uid || isAdmin()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['description']);
+      allow delete: if isValidId(bucketId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Folders Collection
+    match /folders/{folderId} {
+      allow get: if isValidId(folderId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(folderId) && isVerifiedUser() &&
+        isValidFolder(incoming()) &&
+        incoming().id == folderId &&
+        incoming().createdAt == request.time &&
+        getAfter(/databases/$(database)/documents/buckets/$(incoming().bucketId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(folderId) && isVerifiedUser() &&
+        isValidFolder(incoming()) &&
+        (existing().ownerId == request.auth.uid || isAdmin()) &&
+        incoming().id == existing().id &&
+        incoming().bucketId == existing().bucketId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name']);
+      allow delete: if isValidId(folderId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Files Metadata Collection
+    match /files/{fileId} {
+      allow get: if isValidId(fileId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(fileId) && isVerifiedUser() &&
+        isValidFile(incoming()) &&
+        incoming().id == fileId &&
+        incoming().uploadedAt == request.time &&
+        getAfter(/databases/$(database)/documents/buckets/$(incoming().bucketId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidId(fileId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // File Binary Payloads Collection (for cross-device preview & download <= 650 KB)
+    match /filePayloads/{fileId} {
+      allow get: if isValidId(fileId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(fileId) && isVerifiedUser() &&
+        isValidFilePayload(incoming()) &&
+        incoming().id == fileId &&
+        incoming().createdAt == request.time &&
+        getAfter(/databases/$(database)/documents/files/$(fileId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidId(fileId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+  }
+}

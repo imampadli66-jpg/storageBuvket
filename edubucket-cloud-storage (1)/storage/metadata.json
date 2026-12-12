@@ -1,0 +1,24 @@
+{
+  "buckets": {
+    "bucket-akademik": {
+      "description": "Penyimpanan data mahasiswa",
+      "createdAt": "2026-12-12T12:58:17.177Z"
+    },
+    "bucket-dosen": {
+      "description": "Penyimpanan data dosen",
+      "createdAt": "2026-12-12T12:58:17.177Z"
+    },
+    "bucket-materi": {
+      "description": "Penyimpanan materi perkuliahan",
+      "createdAt": "2026-12-12T12:58:17.177Z"
+    },
+    "bucket-administrasi": {
+      "description": "Dokumen administrasi",
+      "createdAt": "2026-12-12T12:58:17.177Z"
+    },
+    "bucket-arsip": {
+      "description": "Penyimpanan arsip akademik",
+      "createdAt": "2026-12-12T12:58:17.177Z"
+    }
+  }
+}

@@ -1,0 +1,226 @@
+{
+  "entities": {
+    "Bucket": {
+      "title": "Bucket",
+      "description": "Cloud storage bucket container for academic documents.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 48,
+          "pattern": "^[a-z0-9][a-z0-9-]*[a-z0-9]$"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "region": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "quotaBytes": {
+          "type": "number"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "description", "region", "quotaBytes", "ownerId", "createdAt"]
+    },
+    "FolderNode": {
+      "title": "FolderNode",
+      "description": "Folder inside a cloud storage bucket.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bucketId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "parentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "bucketId", "name", "ownerId", "createdAt"]
+    },
+    "StoredFile": {
+      "title": "StoredFile",
+      "description": "Metadata for an uploaded academic file stored in a bucket/folder.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bucketId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "folderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "format": {
+          "type": "string",
+          "enum": ["PDF", "DOCX", "XLSX", "JPG"]
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128
+        },
+        "sizeBytes": {
+          "type": "number"
+        },
+        "checksum": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128
+        },
+        "previewSummary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "hasCloudPayload": {
+          "type": "boolean"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uploadedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "bucketId",
+        "name",
+        "format",
+        "mimeType",
+        "sizeBytes",
+        "checksum",
+        "hasCloudPayload",
+        "ownerId",
+        "uploadedAt"
+      ]
+    },
+    "FilePayload": {
+      "title": "FilePayload",
+      "description": "Base64 binary payload for cross-device preview and download of compact files.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bucketId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128
+        },
+        "base64Data": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 920000
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "bucketId", "mimeType", "base64Data", "ownerId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/buckets/{bucketId}": {
+      "schema": {
+        "$ref": "#/entities/Bucket"
+      },
+      "description": "Academic storage buckets owned by authenticated users."
+    },
+    "/folders/{folderId}": {
+      "schema": {
+        "$ref": "#/entities/FolderNode"
+      },
+      "description": "Folder hierarchy nodes linked to a parent bucket."
+    },
+    "/files/{fileId}": {
+      "schema": {
+        "$ref": "#/entities/StoredFile"
+      },
+      "description": "Document metadata records stored inside buckets and folders."
+    },
+    "/filePayloads/{fileId}": {
+      "schema": {
+        "$ref": "#/entities/FilePayload"
+      },
+      "description": "On-demand binary payloads for files under 650 KB synced across devices."
+    }
+  }
+}
